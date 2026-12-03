@@ -47,6 +47,12 @@ Set the release version in `src/WinDock/WinDock.csproj` and keep the banner in `
 
 Build Release, run the executable test harness, and generate/review previews for visual changes. Publish self-contained Windows x64 output to a fresh `artifacts/WinDock-<version>-win-x64` directory, using `-p:DebugType=None -p:DebugSymbols=false`, then archive the complete directory as `WinDock-<version>-win-x64.zip`. Keep the generated package out of Git. Report validation results and manual hardware checks still outstanding; do not imply that mixed-DPI testing was completed when only geometry tests ran.
 
+## Artifact Cleanup
+
+After validating a new delivery, clean up obsolete generated files as part of that delivery. Keep only the current version's portable directory, verified ZIP, final reviewed previews, and relevant validation logs. Use one `artifacts/previews-<version>/` directory per version; remove superseded preview sets, old release directories/archives/notes, and temporary diagnostics instead of accumulating copies. Refresh `artifacts/README.md`, `SHA256SUMS.txt`, and the cleanup summary to describe the retained delivery.
+
+Limit cleanup to confirmed generated files inside `artifacts/`. Before recursive deletion, resolve and verify every absolute target remains inside that directory, reject reparse points, and check that no running WinDock executable resides in a target directory. Preserve any build currently in use until a later cleanup, along with `dotnet-home/` and `nuget/` caches. Never delete source assets, user settings, managed shortcuts, or original targets. Verify the current package before deleting older deliveries, and report the space reclaimed and any skipped items.
+
 ## Commit & Pull Request Guidelines
 
 Use concise, descriptive commit subjects. PRs should explain the problem, resulting behavior, validation, and remaining limitations. Link relevant issues and include screenshots for visual changes.

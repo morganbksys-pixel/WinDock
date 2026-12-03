@@ -1,4 +1,4 @@
-; Compile with ISCC /DAppVersion=0.0.20 installer\WinDock.iss after publishing the portable folder.
+; Compile with ISCC /DAppVersion=0.0.21 installer\WinDock.iss after publishing the portable folder.
 #ifndef AppVersion
   #error Supply the published AppVersion
 #endif

@@ -2,13 +2,13 @@
 
 Vos applications et dossiers favoris, à portée de clic dans un dock discret pour Windows.
 
-**[Installer WinDock 0.0.20 pour Windows x64](https://github.com/morganbksys-pixel/WinDock/releases/download/v0.0.20/WinDock-0.0.20-Setup-win-x64.exe)**. Lancez le fichier téléchargé. Il installe WinDock pour votre compte dans `%LocalAppData%\Programs\WinDock` et ajoute un raccourci au menu Démarrer.
+**[Installer WinDock 0.0.21 pour Windows x64](https://github.com/morganbksys-pixel/WinDock/releases/download/v0.0.21/WinDock-0.0.21-Setup-win-x64.exe)**. Lancez le fichier téléchargé. Il installe WinDock pour votre compte dans `%LocalAppData%\Programs\WinDock` et ajoute un raccourci au menu Démarrer.
 
 ![Aperçu du dock par défaut avec navigateur, messagerie, dossiers et corbeille Windows](docs/images/dock.png)
 
-**[Notes de version de WinDock 0.0.20](https://github.com/morganbksys-pixel/WinDock/releases/tag/v0.0.20)**
+**[Notes de version de WinDock 0.0.21](https://github.com/morganbksys-pixel/WinDock/releases/tag/v0.0.21)**
 
-- **[ZIP portable — WinDock-0.0.20-win-x64.zip](https://github.com/morganbksys-pixel/WinDock/releases/download/v0.0.20/WinDock-0.0.20-win-x64.zip)** : décompressez-le et gardez tous ses fichiers ensemble. Le runtime .NET est inclus.
+- **[ZIP portable — WinDock-0.0.21-win-x64.zip](https://github.com/morganbksys-pixel/WinDock/releases/download/v0.0.21/WinDock-0.0.21-win-x64.zip)** : décompressez-le et gardez tous ses fichiers ensemble. Le runtime .NET est inclus.
 
 ## Vos raccourcis, à votre façon
 

@@ -1,6 +1,6 @@
-WINDOCK — 0.0.20 — WINDOWS X64
+WINDOCK — 0.0.21 — WINDOWS X64
 
-1. Lancez WinDock-0.0.20-Setup-win-x64.exe. Il installe WinDock pour votre compte dans
+1. Lancez WinDock-0.0.21-Setup-win-x64.exe. Il installe WinDock pour votre compte dans
    %LocalAppData%\Programs\WinDock et ajoute un raccourci au menu Démarrer.
    En fin d’installation, sélectionnez Lancer WinDock. Pour une mise à jour, quittez le dock
    puis lancez le nouvel installateur. Le ZIP reste disponible pour un usage portable.
