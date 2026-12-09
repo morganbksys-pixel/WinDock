@@ -11,13 +11,14 @@ namespace WinDock;
 
 internal static class OpenApplications
 {
-    internal static List<DockEntry> Unpinned(IReadOnlyList<ApplicationWindow> windows, IReadOnlyList<DockEntry> favorites)
+    internal static List<DockEntry> Unpinned(IReadOnlyList<ApplicationWindow> windows, IReadOnlyList<DockEntry> favorites, bool showFixedExplorer = false)
     {
         var identities = favorites.Where(e => !e.IsGroup && !e.IsSeparator)
             .Select(ApplicationIdentityResolver.Shared.Resolve).ToArray();
         var apps = new Dictionary<string, DockEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var window in windows)
         {
+            if (showFixedExplorer && ApplicationIdentityResolver.IsExplorerExecutable(window.Path)) continue;
             if (identities.Any(identity => identity.Matches(window.Path, window.ApplicationId))) continue;
             var path = window.ApplicationId is { Length: > 0 } id ? @"shell:AppsFolder\" + id : window.Path;
             if (string.IsNullOrWhiteSpace(path) || apps.ContainsKey(path)) continue;
@@ -34,6 +35,7 @@ public sealed partial class DockWindow
     private Dictionary<string, ImageSource?> openIcons = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<DockEntry> openApplications = [];
     private IReadOnlyList<DockEntry> openSectionFavorites = [];
+    private bool openSectionExplorerVisible;
 
     private void AddOpenApplicationsSection()
     {

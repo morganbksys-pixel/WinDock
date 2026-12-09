@@ -76,7 +76,8 @@ internal sealed class DefaultDockService(SettingsStore store, IDefaultDockEnviro
                 foreach (var key in keys) seen.Add(key);
                 apps.Add(entry);
             }
-            Application(sources.Explorer is { } explorer ? new("Explorateur", explorer) : null);
+            var showExplorer = sources.Explorer is { } explorer && File.Exists(explorer);
+            if (showExplorer) seen.Add("exe:" + Normalize(sources.Explorer!));
             Application(sources.Browser);
             Application(sources.Mail);
             foreach (var (name, path) in new[] { ("Dossier personnel", sources.Home), ("Téléchargements", sources.Downloads), ("Documents", sources.Documents) })
@@ -92,9 +93,9 @@ internal sealed class DefaultDockService(SettingsStore store, IDefaultDockEnviro
                 if (entries.Count > 0) entries.Add(new(Guid.NewGuid(), "", true));
                 entries.AddRange(folders);
             }
-            if (entries.Count > 0) entries.Add(new(Guid.NewGuid(), "", true)); // The recycle bin follows this section.
+            if (entries.Count > 0) entries.Add(new(Guid.NewGuid(), "", true)); // Fixed Windows tiles follow this section.
             ct.ThrowIfCancellationRequested();
-            return new PreparedDefaultDock(shortcuts, entries);
+            return new PreparedDefaultDock(shortcuts, entries, showExplorer);
         }
         catch { foreach (var entry in staged) shortcuts.Discard(entry); throw; }
     }, token);
@@ -103,18 +104,21 @@ internal sealed class DefaultDockService(SettingsStore store, IDefaultDockEnviro
 }
 
 /// <summary>Owns staged copies until a single successful commit; disposing a canceled selection cleans only those copies.</summary>
-internal sealed class PreparedDefaultDock(ManagedShortcuts shortcuts, IReadOnlyList<DockEntry> entries) : IDisposable
+internal sealed class PreparedDefaultDock(ManagedShortcuts shortcuts, IReadOnlyList<DockEntry> entries, bool showExplorer = false) : IDisposable
 {
     private bool applied, disposed;
     internal IReadOnlyList<DockEntry> Entries { get; } = entries.ToArray();
+    internal bool ShowExplorer { get; } = showExplorer;
     internal void Apply(DockSettings settings)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (applied) throw new InvalidOperationException("Cette sélection a déjà été enregistrée.");
         var oldRecycleBin = settings.ShowRecycleBin;
+        var oldExplorer = settings.ShowExplorer;
         settings.ShowRecycleBin = true;
+        settings.ShowExplorer = ShowExplorer;
         try { shortcuts.Commit(settings, Entries.ToList()); applied = true; }
-        catch { settings.ShowRecycleBin = oldRecycleBin; throw; }
+        catch { settings.ShowRecycleBin = oldRecycleBin; settings.ShowExplorer = oldExplorer; throw; }
     }
     public void Dispose()
     {

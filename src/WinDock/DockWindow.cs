@@ -293,12 +293,13 @@ public sealed partial class DockWindow : Window
         items.ShowInsertion(null);
         items.Children.Clear();
         items.Orientation = Horizontal ? Orientation.Horizontal : Orientation.Vertical;
-        if (!settings.ShowOpenApplications || !settings.Entries.SequenceEqual(openSectionFavorites))
+        if (!settings.ShowOpenApplications || !settings.Entries.SequenceEqual(openSectionFavorites) ||
+            settings.ShowExplorer != openSectionExplorerVisible)
         {
             openApplications = [];
             lastRunningCheck = 0;
         }
-        if (settings.Entries.Count == 0 && !settings.ShowRecycleBin && openApplications.Count == 0)
+        if (settings.Entries.Count == 0 && !settings.ShowRecycleBin && !settings.ShowExplorer && openApplications.Count == 0)
         {
             items.Children.Add(new TextBlock
             {
@@ -310,6 +311,8 @@ public sealed partial class DockWindow : Window
         }
         foreach (var entry in settings.Entries.Where(e => e.GroupId is null)) items.Children.Add(CreateEntryButton(entry));
         AddOpenApplicationsSection();
+        explorerButton = settings.ShowExplorer ? CreateExplorerButton() : null;
+        if (explorerButton is not null) items.Children.Add(explorerButton);
         if (settings.ShowRecycleBin)
         {
             recycleButton = new Button { Width = 60, Height = 60, Focusable = false, ContextMenu = CreateRecycleMenu() };
@@ -482,7 +485,9 @@ public sealed partial class DockWindow : Window
         _ => System.Windows.Controls.Primitives.PlacementMode.Left
     };
 
-    private bool IsCurrentEntry(DockEntry entry) => !closed && (settings.Entries.Contains(entry) || openApplications.Contains(entry));
+    private bool IsCurrentEntry(DockEntry entry) => !closed && (entry == FixedExplorer
+        ? settings.ShowExplorer
+        : settings.Entries.Contains(entry) || openApplications.Contains(entry));
 
     internal async Task OpenEntryAsync(DockEntry entry, Button button)
     {
@@ -493,22 +498,31 @@ public sealed partial class DockWindow : Window
         try
         {
             var temporary = openApplications.Contains(entry);
-            if (!temporary && shortcuts.IsMissing(entry)) { OfferRepair(entry); return; }
+            var fixedExplorer = entry == FixedExplorer;
+            if (!temporary && !fixedExplorer && shortcuts.IsMissing(entry)) { OfferRepair(entry); return; }
             if (entry.IsDocument || Directory.Exists(entry.Path)) { Launch(entry); return; }
             if (activeMenu is not null) activeMenu.IsOpen = false;
             var windows = await applicationWindows.ListAsync(entry, lifetime.Token);
-            if (!IsCurrentEntry(entry) || !button.IsLoaded || request != openGeneration) return;
-            if (windows.Count == 0) { if (!temporary) Launch(entry); else lastRunningCheck = 0; }
-            else if (windows.Count == 1) await ActivateEntryWindowAsync(entry, windows[0]);
+            if (!IsCurrentButton()) return;
+            if (windows.Count == 0)
+            {
+                if (fixedExplorer) LaunchExplorer();
+                else if (!temporary) Launch(entry);
+                else lastRunningCheck = 0;
+            }
+            else if (windows.Count == 1 && !fixedExplorer) await ActivateEntryWindowAsync(entry, windows[0]);
             else ShowWindowMenu(entry, button, windows);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            if (IsCurrentEntry(entry) && button.IsLoaded && request == openGeneration)
+            if (IsCurrentButton())
                 ShowWindowMenu(entry, button, [], true);
         }
         finally { openingEntries.Remove(entry.Id); interactionLocks--; outsideSince = 0; }
+
+        bool IsCurrentButton() => IsCurrentEntry(entry) && button.IsLoaded && request == openGeneration &&
+            (entry != FixedExplorer || button == explorerButton);
     }
 
     private async Task ActivateEntryWindowAsync(DockEntry entry, ApplicationWindow window)
@@ -533,14 +547,7 @@ public sealed partial class DockWindow : Window
     {
         var menu = new ContextMenu
         {
-            StaysOpen = false, PlacementTarget = button,
-            Placement = settings.Layout.EffectiveEdge switch
-            {
-                DockEdge.Bottom => System.Windows.Controls.Primitives.PlacementMode.Top,
-                DockEdge.Top => System.Windows.Controls.Primitives.PlacementMode.Bottom,
-                DockEdge.Left => System.Windows.Controls.Primitives.PlacementMode.Right,
-                _ => System.Windows.Controls.Primitives.PlacementMode.Left
-            }
+            StaysOpen = false, PlacementTarget = button, Placement = InwardMenuPlacement
         };
         ConfigureMenu(menu);
         if (failed) menu.Items.Add(new MenuItem { Header = "Recherche des fenêtres indisponible", IsEnabled = false });
@@ -564,9 +571,12 @@ public sealed partial class DockWindow : Window
         }
         if (openApplications.Contains(entry)) { menu.IsOpen = true; return; }
         menu.Items.Add(new Separator());
-        var launch = new MenuItem { Header = "Lancer à nouveau" };
-        launch.Click += (_, _) => { menu.IsOpen = false; if (IsCurrentEntry(entry)) Launch(entry); };
-        menu.Items.Add(launch);
+        AddMenuAction(menu, entry == FixedExplorer ? "Nouvelle fenêtre" : "Lancer à nouveau", () =>
+        {
+            if (!IsCurrentEntry(entry)) return;
+            if (entry == FixedExplorer) LaunchExplorer();
+            else Launch(entry);
+        });
         menu.IsOpen = true;
     }
 
@@ -805,10 +815,11 @@ public sealed partial class DockWindow : Window
         try
         {
             var discover = settings.ShowOpenApplications;
+            var showExplorer = settings.ShowExplorer;
             var previousIcons = openIcons;
             var (snapshot, missing, open, nextIcons) = await StaWorker.RunAsync(_ =>
             {
-                var open = discover ? OpenApplications.Unpinned(applicationWindows.ListOpenWindows(), entries) : [];
+                var open = discover ? OpenApplications.Unpinned(applicationWindows.ListOpenWindows(), entries, showExplorer) : [];
                 var nextIcons = open.ToDictionary(e => e.Path,
                     e => previousIcons.TryGetValue(e.Path, out var icon) ? icon : Native.Icon(e.Path), StringComparer.OrdinalIgnoreCase);
                 return (runningApplications.Snapshot(entries), entries.Where(shortcuts.IsMissing).Select(e => e.Id).ToHashSet(), open, nextIcons);
@@ -817,11 +828,13 @@ public sealed partial class DockWindow : Window
             if (!settings.Entries.SequenceEqual(entries)) { lastRunningCheck = 0; return; }
             runningEntries = snapshot;
             missingEntries = missing;
-            if (discover && settings.ShowOpenApplications && activeMenu is null && !dragging && !externalDrag &&
+            if (discover && settings.ShowOpenApplications && showExplorer == settings.ShowExplorer &&
+                activeMenu is null && !dragging && !externalDrag &&
                 pressedEntry is null && openingEntries.Count == 0 && groupPanel is null)
             {
                 openIcons = nextIcons;
                 openSectionFavorites = entries;
+                openSectionExplorerVisible = showExplorer;
                 if (!openApplications.Select(e => e.Path).SequenceEqual(open.Select(e => e.Path), StringComparer.OrdinalIgnoreCase))
                 {
                     openApplications = open;
@@ -881,12 +894,17 @@ public sealed partial class DockWindow : Window
         panel = view.AppearancePanel;
         panel.Children.Add(CreateAppearancePickers());
         panel.Children.Add(new TextBlock { Text = "Visibilité et contenu", Foreground = DockSettingsView.Ink, FontSize = 18, Margin = new Thickness(0, 0, 0, 6) });
-        var autoHideToggle = new CheckBox { Content = "Masquage automatique", IsChecked = settings.AutoHide, Foreground = DockSettingsView.Ink, Margin = new Thickness(0, 0, 0, 6) };
+        const string autoHideHelp = "Sans masquage automatique, le dock reste visible sauf en plein écran.";
+        var autoHideToggle = new CheckBox
+        {
+            Content = "Masquage automatique", IsChecked = settings.AutoHide, ToolTip = autoHideHelp,
+            Foreground = DockSettingsView.Ink, Margin = new Thickness(0, 0, 0, 6)
+        };
+        System.Windows.Automation.AutomationProperties.SetHelpText(autoHideToggle, autoHideHelp);
         autoHideToggle.SetResourceReference(StyleProperty, "SettingsSwitch");
         settingsAutoHideToggle = autoHideToggle;
         autoHideToggle.Click += (_, _) => SetAutoHide(autoHideToggle.IsChecked == true);
         panel.Children.Add(autoHideToggle);
-        panel.Children.Add(new TextBlock { Text = "Sans masquage automatique, le dock reste visible sauf en plein écran.", TextWrapping = TextWrapping.Wrap, Foreground = DockSettingsView.Muted, Margin = new Thickness(0, 0, 0, 6) });
         var recycleToggle = new CheckBox { Content = "Afficher la corbeille", IsChecked = settings.ShowRecycleBin, Foreground = DockSettingsView.Ink, Margin = new Thickness(0, 0, 0, 8) };
         settingsRecycleToggle = recycleToggle;
         recycleToggle.SetResourceReference(StyleProperty, "SettingsSwitch");
@@ -896,6 +914,15 @@ public sealed partial class DockWindow : Window
             await RefreshRecycleAsync();
         };
         panel.Children.Add(recycleToggle);
+        var explorerToggle = new CheckBox
+        {
+            Content = "Afficher l’Explorateur Windows", IsChecked = settings.ShowExplorer,
+            Foreground = DockSettingsView.Ink, Margin = new Thickness(0, 0, 0, 8)
+        };
+        settingsExplorerToggle = explorerToggle;
+        explorerToggle.SetResourceReference(StyleProperty, "SettingsSwitch");
+        explorerToggle.Click += (_, _) => SetExplorerVisible(explorerToggle.IsChecked == true);
+        panel.Children.Add(explorerToggle);
         var openToggle = new CheckBox
         {
             Content = "Afficher les applications ouvertes non épinglées", IsChecked = settings.ShowOpenApplications,
@@ -912,14 +939,15 @@ public sealed partial class DockWindow : Window
         panel.Children.Add(new TextBlock { Text = "Fond du dock", Foreground = DockSettingsView.Ink, FontSize = 18, Margin = new Thickness(0, 8, 0, 9) });
         var opacityLabel = new TextBlock { Foreground = DockSettingsView.Muted, Text = $"Opacité du fond : {settings.BackgroundOpacity:P0}" };
         panel.Children.Add(opacityLabel);
+        const string opacityHelp = "Les icônes restent opaques.";
         var opacitySlider = new Slider
         {
             Minimum = 10, Maximum = 100, Value = settings.BackgroundOpacity * 100,
             TickFrequency = 1, IsSnapToTickEnabled = true,
-            Margin = new Thickness(0, 6, 0, 6), ToolTip = "Transparence du fond uniquement"
+            Margin = new Thickness(0, 6, 0, 6), ToolTip = opacityHelp
         };
+        System.Windows.Automation.AutomationProperties.SetHelpText(opacitySlider, opacityHelp);
         panel.Children.Add(opacitySlider);
-        panel.Children.Add(new TextBlock { Text = "Les icônes restent opaques.", TextWrapping = TextWrapping.Wrap, Foreground = DockSettingsView.Muted });
         panel = view.GeneralPanel;
         AddHotkeyEditors(view.KeyboardPanel);
         panel.Children.Add(new TextBlock { Text = "Démarrage", Foreground = DockSettingsView.Ink, FontSize = 18, Margin = new Thickness(0, 0, 0, 12) });
@@ -966,14 +994,19 @@ public sealed partial class DockWindow : Window
         panel.Children.Add(restore);
         panel.Children.Add(new TextBlock
         {
-            Text = "Remplace les raccourcis et groupes et réactive la corbeille. L’apparence et l’emplacement sont conservés.",
+            Text = "Remplace les raccourcis et groupes et réactive l’Explorateur Windows et la corbeille. Le thème et l’emplacement sont conservés.",
             TextWrapping = TextWrapping.Wrap, Foreground = DockSettingsView.Muted
         });
         restore.Click += async (_, _) =>
         {
             restore.IsEnabled = false;
             try { await RestoreDefaultsAsync(); }
-            finally { recycleToggle.IsChecked = settings.ShowRecycleBin; restore.IsEnabled = true; }
+            finally
+            {
+                recycleToggle.IsChecked = settings.ShowRecycleBin;
+                explorerToggle.IsChecked = settings.ShowExplorer;
+                restore.IsEnabled = true;
+            }
         };
         var close = view.CloseButton;
         var version = typeof(App).Assembly
@@ -989,7 +1022,7 @@ public sealed partial class DockWindow : Window
             MinWidth = Math.Min(520, maxWidth), MaxWidth = maxWidth, MinHeight = 260, MaxHeight = maxHeight,
             ResizeMode = ResizeMode.CanResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Background = DockSettingsView.Surface };
         interactionLocks++;
-        settingsWindow.Closed += (_, _) => { if (restoreDefaultsButton == restore) restoreDefaultsButton = null; settingsWindow = null; settingsPositionPicker = null; settingsRecycleToggle = null; settingsAutoHideToggle = null; hotkeyEditors = []; Persist(); interactionLocks--; outsideSince = 0; };
+        settingsWindow.Closed += (_, _) => { if (restoreDefaultsButton == restore) restoreDefaultsButton = null; settingsWindow = null; settingsPositionPicker = null; settingsRecycleToggle = null; settingsExplorerToggle = null; settingsAutoHideToggle = null; hotkeyEditors = []; Persist(); interactionLocks--; outsideSince = 0; };
         close.Click += (_, _) => settingsWindow?.Close();
         monitorPicker.SelectionChanged += (_, _) =>
         {

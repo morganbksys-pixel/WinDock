@@ -134,8 +134,11 @@ internal sealed class ApplicationWindows : IApplicationWindows
         if (processId == 0 || processId == Environment.ProcessId) return null;
         var name = new StringBuilder(256);
         GetClassName(window, name, name.Capacity);
-        if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return null;
+        var windowClass = name.ToString();
+        if (windowClass is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return null;
         var identity = RunningApplications.ReadIdentity(processId);
+        if (ApplicationIdentityResolver.IsExplorerExecutable(identity.Path) &&
+            windowClass is not ("CabinetWClass" or "ExploreWClass")) return null;
         if (string.Equals(Path.GetFileName(identity.Path), "ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
         {
             // A frame host can contain several applications. Resolve only this frame's children.
