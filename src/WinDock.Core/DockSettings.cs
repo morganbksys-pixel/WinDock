@@ -34,6 +34,8 @@ public sealed class DockSettings
     /// <summary>Preferred dock icon size in device-independent pixels.</summary>
     public int IconSize { get; set; } = 48;
     public bool ShowRecycleBin { get; set; }
+    /// <summary>Shows the fixed Windows File Explorer tile.</summary>
+    public bool ShowExplorer { get; set; }
     public DockEdge Edge { get; set; } = DockEdge.Bottom;
     /// <summary>Whether the dock is centered on an edge or anchored to a corner.</summary>
     public DockPlacementMode PlacementMode { get; set; } = DockPlacementMode.Edge;

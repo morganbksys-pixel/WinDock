@@ -1,10 +1,10 @@
-WINDOCK — 0.0.21 — WINDOWS X64
+WINDOCK — 0.0.22 — WINDOWS X64
 
-1. Lancez WinDock-0.0.21-Setup-win-x64.exe. Il installe WinDock pour votre compte dans
+1. Lancez WinDock-0.0.22-Setup-win-x64.exe. Il installe WinDock pour votre compte dans
    %LocalAppData%\Programs\WinDock et ajoute un raccourci au menu Démarrer.
    En fin d’installation, sélectionnez Lancer WinDock. Pour une mise à jour, quittez le dock
    puis lancez le nouvel installateur. Le ZIP reste disponible pour un usage portable.
-   Au premier lancement uniquement : Explorateur, navigateur par défaut,
+   Au premier lancement : icône fixe de l’Explorateur, navigateur par défaut,
    messagerie, dossier personnel, Téléchargements, Documents et corbeille.
    Les cibles indisponibles ou dupliquées sont omises. Les dossiers déplacés
    conservent leurs emplacements Windows. Un dock existant, même vide, reste inchangé.
@@ -20,7 +20,7 @@ WINDOCK — 0.0.21 — WINDOWS X64
    plus opaque à l’approche et révèle le dock après un bref instant.
 5. Cliquez sur l’engrenage Réglages dans le dock. Dans Emplacement,
    choisissez un bord, un coin ou un autre écran.
-   Apparence regroupe masquage, corbeille et opacité ; Général regroupe
+   Apparence regroupe masquage, Explorateur, corbeille et opacité ; Général regroupe
    le démarrage Windows et la restauration des raccourcis. Le bouton
    Terminer reste accessible et la molette permet de faire défiler les onglets sur les petits écrans.
    Ctrl + Alt + D bascule le masquage automatique et Ctrl + Alt + P ouvre
@@ -71,6 +71,10 @@ WINDOCK — 0.0.21 — WINDOWS X64
     Un clic ouvre la corbeille ; son clic droit propose seulement Vider la corbeille…
     (grisé si elle est vide) et Masquer du dock. Vider conserve la confirmation Windows.
     Masquer mémorise le choix ; réactivez Afficher la corbeille pour la retrouver.
+    Afficher l’Explorateur Windows ajoute son icône fixe à côté de la corbeille.
+    Un clic ouvre l’Explorateur ou affiche les fenêtres ouvertes et Nouvelle fenêtre.
+    Au clic droit, Redémarrer l’Explorateur Windows… demande une confirmation.
+    Masquer du dock retire l’icône fixe. Réactivez-la dans Apparence.
     Les icônes vide/pleine se rafraîchissent automatiquement.
     Cette icône ne se déplace pas et n’accepte aucun dépôt.
 17. Les libellés apparaissent sous les icônes, ou au-dessus si nécessaire.
@@ -100,7 +104,8 @@ WINDOCK — 0.0.21 — WINDOWS X64
     sans recharger le catalogue complet. Annuler reste disponible ; Restaurer
     s’active lorsque la liste exacte des entrées est prête. Une erreur propose Réessayer.
     Annuler ou fermer la fenêtre abandonne la préparation sans modifier le dock.
-    Restaurer remplace vos raccourcis et groupes et réactive la corbeille.
+    Restaurer remplace vos raccourcis et groupes et réactive les icônes fixes
+    de l’Explorateur Windows et de la corbeille.
     Écran, bord, opacité, masquage et démarrage automatique sont conservés.
     Le navigateur utilise l’association HTTPS ; la messagerie utilise mailto.
     Le clic ouvre l’application de messagerie normalement, sans destinataire ni rédaction.
@@ -121,7 +126,7 @@ WINDOCK — 0.0.21 — WINDOWS X64
     La première icône reste près du coin ; les suivantes s’en éloignent.
     Pour retourner la rangée, activez Inverser l’ordre des icônes
     dans Réglages > Emplacement > Coin.
-    Les séparateurs, les tuiles de groupes et la corbeille changent aussi de côté.
+    Les séparateurs, les tuiles de groupes, l’Explorateur et la corbeille changent de côté.
     L’intérieur des groupes garde son ordre. Le choix est mémorisé pour tous
     les coins et orientations ; le mode Bord conserve son ordre habituel.
     Le dock reste dans la zone disponible, à l’écart de la barre des tâches.

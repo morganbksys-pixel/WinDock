@@ -15,6 +15,7 @@ internal static partial class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         app.Resources = new ResourceDictionary { Source = new Uri("/WinDock;component/Styles.xaml", UriKind.Relative) };
+        RunFixedExplorerWindowTest(temporary, output);
         Run("A covered indicator and dock recover above another process without taking focus", () =>
         {
             var settings = new DockSettings { PlacementMode = DockPlacementMode.Corner, Corner = DockCorner.TopRight };

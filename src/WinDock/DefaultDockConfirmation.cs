@@ -86,6 +86,8 @@ internal sealed class DefaultDockConfirmation : Window, IDisposable
                 if (entry.IsSeparator) selection.Children.Add(new Border { Height = 1, Background = ThemePalette.Border, Margin = new Thickness(0, 8, 0, 8) });
                 else selection.Children.Add(new TextBlock { Text = ManagedShortcuts.Name(entry), FontSize = 14, Margin = new Thickness(4, 3, 4, 3), TextWrapping = TextWrapping.Wrap });
             }
+            if (result.ShowExplorer)
+                selection.Children.Add(new TextBlock { Text = "Explorateur Windows", FontSize = 14, Margin = new Thickness(4, 3, 4, 3) });
             selection.Children.Add(new TextBlock { Text = "Corbeille", FontSize = 14, Margin = new Thickness(4, 3, 4, 3) });
             prepared = result; result = null;
             Status.Visibility = Visibility.Collapsed;

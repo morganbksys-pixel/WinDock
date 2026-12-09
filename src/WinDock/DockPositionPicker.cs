@@ -94,7 +94,7 @@ internal sealed class DockPositionPicker : StackPanel
         {
             Content = new TextBlock { Text = "Inverser l’ordre des icônes", TextWrapping = TextWrapping.Wrap },
             IsChecked = settings.ReverseIconOrder, Foreground = DockSettingsView.Ink, Margin = new Thickness(0, 14, 0, 0),
-            ToolTip = "Inverse aussi les séparateurs, les tuiles de groupes et la corbeille."
+            ToolTip = "Inverse aussi les séparateurs, les tuiles de groupes, l’Explorateur et la corbeille."
         };
         AutomationProperties.SetName(reverseOrder, "Inverser l’ordre des icônes");
         reverseOrder.SetResourceReference(StyleProperty, "SettingsSwitch");

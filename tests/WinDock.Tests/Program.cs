@@ -95,6 +95,7 @@ internal static partial class Program
                 RunCornerCoreTests(temporary);
                 RunCornerWindowTests(temporary, args);
                 RunMenuBackgroundTests();
+                RunFixedExplorerSettingsTest(temporary);
                 RunDocumentPinningTest(temporary);
                 RunThemeTest(temporary, args.Length == 3 && args[1] == "--preview" ? args[2] : null);
                 RunIconSizeTest(temporary, args.Length == 3 && args[1] == "--preview" ? args[2] : null);
@@ -105,6 +106,7 @@ internal static partial class Program
             }
             RunApplicationIdentityTests(temporary);
             RunExplorerRestartCoreTests();
+            RunFixedExplorerSettingsTest(temporary);
             Run("Versioned Squirrel applications share indicator and window identity without matching unrelated executables", () =>
             {
                 var root = Path.Combine(temporary, "AnthropicClaude");
@@ -345,8 +347,8 @@ internal static partial class Program
                 var settings = store.Load(out var warning, out var status);
                 Check(warning is null && status == SettingsLoadStatus.Missing);
                 DefaultDockInitializer.InitializeAsync(settings, status, service, default).GetAwaiter().GetResult();
-                Check(settings.ShowRecycleBin && settings.AutoHide && settings.Edge == DockEdge.Bottom);
-                Check(settings.Entries.Where(e => !e.IsSeparator).Select(ManagedShortcuts.Name).SequenceEqual(new[] { "Explorateur", "Navigateur test", "Messagerie test", "Dossier personnel", "Téléchargements", "Documents" }));
+                Check(settings.ShowExplorer && settings.ShowRecycleBin && settings.AutoHide && settings.Edge == DockEdge.Bottom);
+                Check(settings.Entries.Where(e => !e.IsSeparator).Select(ManagedShortcuts.Name).SequenceEqual(new[] { "Navigateur test", "Messagerie test", "Dossier personnel", "Téléchargements", "Documents" }));
                 Check(settings.Entries.Count(e => e.IsSeparator) == 2 && settings.Entries.All(e => !e.IsGroup));
                 settings = store.Load(out warning, out status); Check(status == SettingsLoadStatus.Loaded && warning is null);
                 DefaultDockInitializer.InitializeAsync(settings, status, service, default).GetAwaiter().GetResult(); Check(environment.Calls == 1);
@@ -369,9 +371,10 @@ internal static partial class Program
                 string[] staged;
                 using (var prepared = service.PrepareAsync(default).GetAwaiter().GetResult())
                 {
-                    Check(prepared.Entries.Where(e => !e.IsSeparator).Select(ManagedShortcuts.Name).SequenceEqual(new[] { "Explorateur", "Messagerie test", "Dossier personnel", "Documents" }));
+                    Check(prepared.ShowExplorer && prepared.Entries.Where(e => !e.IsSeparator)
+                        .Select(ManagedShortcuts.Name).SequenceEqual(new[] { "Messagerie test", "Dossier personnel", "Documents" }));
                     staged = prepared.Entries.Where(e => ShellShortcut.IsLink(e.Path)).Select(e => e.Path).ToArray();
-                    Check(staged.Length == 2 && staged.All(File.Exists));
+                    Check(staged.Length == 1 && staged.All(File.Exists));
                     Check(!File.Exists(Path.Combine(root, "settings.json")));
                     Check(prepared.Entries.Single(e => e.DisplayName == "Documents").Path == sources.Documents);
                 }
@@ -381,7 +384,7 @@ internal static partial class Program
                 using var empty = service.PrepareAsync(default).GetAwaiter().GetResult();
                 Check(empty.Entries.Count == 0 && !Directory.Exists(absent));
                 var settings = new DockSettings(); empty.Apply(settings);
-                Check(settings.ShowRecycleBin && store.Load(out _).ShowRecycleBin);
+                Check(settings.ShowRecycleBin && store.Load(out _).ShowRecycleBin && !settings.ShowExplorer);
             });
             Run("Browser selection prefers registered identities and never imports URL-specific launch arguments", () =>
             {
@@ -424,7 +427,8 @@ internal static partial class Program
                 var store = new SettingsStore(Path.Combine(root, "settings.json"));
                 var browser = sources.Browser!;
                 using (var prepared = new DefaultDockService(store, new FakeDefaultDockEnvironment(sources with { Mail = browser })).PrepareAsync(default).GetAwaiter().GetResult())
-                    Check(prepared.Entries.Count(e => !e.IsSeparator) == 5);
+                    Check(prepared.ShowExplorer && prepared.Entries.Where(e => !e.IsSeparator)
+                        .Select(ManagedShortcuts.Name).SequenceEqual(new[] { "Navigateur test", "Dossier personnel", "Téléchargements", "Documents" }));
                 var invalid = sources.Mail!.Application! with { ApplicationId = null, ShortcutPath = null };
                 var fallback = sources.Mail with { Application = invalid };
                 fallback = fallback with { Application = invalid with { ShortcutPath = Path.Combine(root, "missing.lnk") } };
@@ -485,12 +489,12 @@ internal static partial class Program
                     {
                         try { prepared.Apply(settings); Check(false); }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                        Check(settings.Entries.SequenceEqual(original) && !settings.ShowRecycleBin && File.Exists(oldCopy.Path));
+                        Check(settings.Entries.SequenceEqual(original) && !settings.ShowRecycleBin && !settings.ShowExplorer && File.Exists(oldCopy.Path));
                     }
                 }
                 Check(staged.All(path => !File.Exists(path)) && File.ReadAllBytes(Path.Combine(root, "settings.json")).SequenceEqual(saved));
                 using (var prepared = service.PrepareAsync(default).GetAwaiter().GetResult()) prepared.Apply(settings);
-                Check(settings.ShowRecycleBin && settings.Entries.All(e => !e.IsGroup && e.GroupId is null) && !File.Exists(oldCopy.Path));
+                Check(settings.ShowRecycleBin && settings.ShowExplorer && settings.Entries.All(e => !e.IsGroup && e.GroupId is null) && !File.Exists(oldCopy.Path));
                 Check(settings.Edge == DockEdge.Right && settings.MonitorDevice == "saved-monitor" && settings.BackgroundOpacity == 0.37 && !settings.AutoHide);
                 Check(File.Exists(sources.Mail!.Application!.ShortcutPath) && File.Exists(sources.Browser!.Executable));
                 Check(store.Load(out _).Entries.SequenceEqual(settings.Entries));
@@ -691,6 +695,7 @@ internal static partial class Program
             RunContextualMenuTests(temporary, args);
             RunDockKeyboardTests(temporary, args);
             RunExplorerRestartWindowTests(temporary, args);
+            RunFixedExplorerWindowTest(temporary);
             Run("Open apps exclude grouped favorites, disappear on close and can be pinned exactly once", () =>
             {
                 var group = new DockEntry(Guid.NewGuid(), "", DisplayName: "Outils", IsGroup: true);
@@ -746,6 +751,7 @@ internal static partial class Program
                     view.SelectPage("Général");
                     var restore = view.SettingsControls.OfType<Button>().Single(b => Equals(b.Content, "Restaurer le dock par défaut…"));
                     var recycle = view.SettingsControls.OfType<CheckBox>().Single(c => Equals(c.Content, "Afficher la corbeille"));
+                    var explorer = view.SettingsControls.OfType<CheckBox>().Single(c => Equals(c.Content, "Afficher l’Explorateur Windows"));
                     foreach (var accept in new[] { false, true })
                     {
                         var seen = false;
@@ -769,10 +775,11 @@ internal static partial class Program
                         finally { timer.Stop(); }
                         if (!accept)
                         {
-                            Check(settings.Entries.SequenceEqual(new[] { old }) && recycle.IsChecked == false);
+                            Check(settings.Entries.SequenceEqual(new[] { old }) && recycle.IsChecked == false && explorer.IsChecked == false);
                             Check(Directory.GetFiles(Path.Combine(root, "Shortcuts")).Length == 0);
                         }
-                        else Check(settings.Entries.Count == 8 && recycle.IsChecked == true && settings.ShowRecycleBin);
+                        else Check(settings.Entries.Count == 7 && recycle.IsChecked == true && settings.ShowRecycleBin &&
+                            explorer.IsChecked == true && settings.ShowExplorer);
                     }
                     Check(environment.Calls == 2 && settings.Edge == DockEdge.Left && settings.BackgroundOpacity == 0.42 && !settings.AutoHide);
                     if (args.Length == 2 && args[0] == "--preview") SavePreview(dialog, Path.Combine(args[1], "default-restore-settings.png"));
@@ -848,7 +855,7 @@ internal static partial class Program
                     dialog.RetryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     PumpUntil(() => dialog.RestoreButton.IsEnabled);
                     Check(calls == 2 && !File.Exists(Path.Combine(root, "settings.json")));
-                    var staged = Directory.GetFiles(Path.Combine(root, "Shortcuts")); Check(staged.Length == 3);
+                    var staged = Directory.GetFiles(Path.Combine(root, "Shortcuts")); Check(staged.Length == 2);
                     dialog.Close();
                     Check(staged.All(path => !File.Exists(path)) && dialog.TakeSelection() is null);
                 }
@@ -1850,7 +1857,7 @@ internal static partial class Program
                     PumpUntil(() => preparation.IsCompleted, 60000);
                     using var prepared = preparation.GetAwaiter().GetResult();
                     var settings = new DockSettings(); prepared.Apply(settings);
-                    Check(settings.ShowRecycleBin && settings.Entries.Any(e => e.DisplayName == "Explorateur"));
+                    Check(settings.ShowRecycleBin && settings.ShowExplorer && settings.Entries.All(e => e.DisplayName != "Explorateur"));
                     var iconTask = StaWorker.RunAsync(_ => new RecycleBinService().GetIcon(true), default);
                     PumpUntil(() => iconTask.IsCompleted);
                     var fake = new FakeRecycleBin { EmptyState = true, Icon = iconTask.GetAwaiter().GetResult() };

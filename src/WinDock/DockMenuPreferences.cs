@@ -32,7 +32,7 @@ internal static class DockMenuPreferences
     internal static readonly Category Dock = new("dock", "Dock et engrenage", [AddApplication, AddSeparator, Quit]);
     internal static readonly Category App = new("app", "Applications et raccourcis", [Launch, Edit, Move, Remove, CloseWindows]);
     internal static readonly Category Document = new("document", "Documents", [OpenDocument, Edit, Move, Remove]);
-    internal static readonly Category Explorer = new("explorer", "Explorateur Windows", [Restart, Edit, Move, Remove, CloseWindows]);
+    internal static readonly Category Explorer = new("explorer", "Explorateur Windows", [Restart, Edit, Move, Remove, CloseWindows, Hide]);
     internal static readonly Category Group = new("group", "Groupes", [AddApplication, Rename, Dissolve]);
     internal static readonly Category Separator = new("separator", "Séparateurs", [Duplicate, Remove]);
     internal static readonly Category Recycle = new("recycle", "Corbeille", [Empty, Hide]);
