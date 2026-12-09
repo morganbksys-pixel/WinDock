@@ -427,7 +427,8 @@ internal static partial class Program
                 var store = new SettingsStore(Path.Combine(root, "settings.json"));
                 var browser = sources.Browser!;
                 using (var prepared = new DefaultDockService(store, new FakeDefaultDockEnvironment(sources with { Mail = browser })).PrepareAsync(default).GetAwaiter().GetResult())
-                    Check(prepared.Entries.Count(e => !e.IsSeparator) == 5);
+                    Check(prepared.ShowExplorer && prepared.Entries.Where(e => !e.IsSeparator)
+                        .Select(ManagedShortcuts.Name).SequenceEqual(new[] { "Navigateur test", "Dossier personnel", "Téléchargements", "Documents" }));
                 var invalid = sources.Mail!.Application! with { ApplicationId = null, ShortcutPath = null };
                 var fallback = sources.Mail with { Application = invalid };
                 fallback = fallback with { Application = invalid with { ShortcutPath = Path.Combine(root, "missing.lnk") } };
